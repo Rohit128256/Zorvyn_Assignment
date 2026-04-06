@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"zorvyn_assesment/internals/database"
+	cache "zorvyn_assesment/internals/redis"
 	"zorvyn_assesment/internals/schemas"
 
 	"fmt"
@@ -13,12 +14,14 @@ import (
 
 type UserHandler struct {
 	store *database.DbStore
+	redis *cache.RedisDB
 }
 
 // NewUserHandler creates a new handler for user management operations
-func NewUserHandler(store *database.DbStore) *UserHandler {
+func NewUserHandler(store *database.DbStore, redis *cache.RedisDB) *UserHandler {
 	return &UserHandler{
 		store: store,
+		redis: redis,
 	}
 }
 
@@ -60,7 +63,7 @@ func (h *UserHandler) UpdateUserStatus(c *gin.Context) {
 		return
 	}
 
-	err := h.store.UpdateUserStatus(c.Request.Context(), userID, *input.IsActive)
+	email, err := h.store.UpdateUserStatus(c.Request.Context(), userID, *input.IsActive)
 	if err != nil {
 		if err.Error() == "user not found" {
 			c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
@@ -74,6 +77,9 @@ func (h *UserHandler) UpdateUserStatus(c *gin.Context) {
 	if *input.IsActive {
 		statusMsg = "enabled"
 	}
+
+	cacheKey := fmt.Sprintf("JwtAuth:%s", email)
+	_ = h.redis.Remove(c.Request.Context(), cacheKey)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": fmt.Sprintf("User account successfully %s", statusMsg),

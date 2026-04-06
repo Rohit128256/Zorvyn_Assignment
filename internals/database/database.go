@@ -510,24 +510,24 @@ func (s *DbStore) GetAllUsers(ctx context.Context, filter schemas.UserFilterIN) 
 	return result, nil
 }
 
-func (s *DbStore) UpdateUserStatus(ctx context.Context, userID string, isActive bool) error {
+func (s *DbStore) UpdateUserStatus(ctx context.Context, userID string, isActive bool) (string, error) {
 	query := `
 		UPDATE users 
 		SET is_active = $1, updated_at = CURRENT_TIMESTAMP 
 		WHERE id = $2;
+		RETURNING email;
 	`
 
-	commandTag, err := s.db.Exec(ctx, query, isActive, userID)
+	var email string
+	err := s.db.QueryRow(ctx, query, isActive, userID).Scan(&email)
 	if err != nil {
-		return err
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", fmt.Errorf("user not found")
+		}
+		return "", err
 	}
 
-	// Check if any row was actually updated
-	if commandTag.RowsAffected() == 0 {
-		return fmt.Errorf("user not found")
-	}
-
-	return nil
+	return email, nil
 }
 
 func (s *DbStore) UpdateUserRole(ctx context.Context, userID string, newRole string) error {

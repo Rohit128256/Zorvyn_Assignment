@@ -11,7 +11,7 @@ type RedisDB struct {
 	Client *redis.Client
 }
 
-func NewRdisDB(goRedisClient *redis.Client) *RedisDB {
+func NewRedisDB(goRedisClient *redis.Client) *RedisDB {
 	return &RedisDB{
 		Client: goRedisClient,
 	}

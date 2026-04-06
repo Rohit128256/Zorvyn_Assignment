@@ -70,13 +70,13 @@ func main() {
 
 	// initialize internal services
 	dbStore := database.NewDbStore(dbPool)
-	redisStore := cache.NewRdisDB(redisClient)
+	redisStore := cache.NewRedisDB(redisClient)
 	jwtService := auth.NewJwt(jwtSecret)
 
 	// initialize handlers
 	authHandler := handlers.NewAuthHandler(dbStore, jwtService, redisStore, adminCode, analystCode)
 	financeHandler := handlers.NewFinanceHandler(dbStore)
-	userHandler := handlers.NewUserHandler(dbStore)
+	userHandler := handlers.NewUserHandler(dbStore, redisStore)
 
 	// initialize middlewares
 	authMiddleware := middlewares.AuthMiddleware(dbStore, redisStore, jwtService)
