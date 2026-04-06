@@ -1,0 +1,53 @@
+-- enabling the uuid extension
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- creating enum types for data integrity
+CREATE TYPE user_role AS ENUM ('ADMIN', 'ANALYST', 'VIEWER');
+CREATE TYPE transaction_type AS ENUM ('INCOME', 'EXPENSE');
+
+-- Users Table
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    role user_role NOT NULL DEFAULT 'VIEWER',
+    is_active BOOLEAN DEFAULT TRUE, -- Fulfills the "managing user status" requirement
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3. Financial Records Table
+CREATE TABLE financial_records (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    amount NUMERIC(15, 2) NOT NULL CHECK (amount > 0), 
+    type transaction_type NOT NULL,
+    category VARCHAR(100) NOT NULL,
+    record_date TIMESTAMPTZ NOT NULL,
+    is_deleted BOOLEAN DEFAULT FALSE,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- creating indexes for faster operations
+
+CREATE INDEX idx_users_cursor ON users(created_at DESC, id DESC);
+
+CREATE INDEX idx_fin_records_user_id ON financial_records(user_id);
+
+-- Base pagination index
+CREATE INDEX idx_fin_records_cursor 
+ON financial_records(record_date DESC, id DESC) 
+WHERE is_deleted = false;
+
+-- Pagination with Type filter
+CREATE INDEX idx_fin_records_type_cursor 
+ON financial_records(type, record_date DESC, id DESC) 
+WHERE is_deleted = false;
+
+-- Pagination with Category filter
+CREATE INDEX idx_fin_records_category_cursor 
+ON financial_records(category, record_date DESC, id DESC) 
+WHERE is_deleted = false;
